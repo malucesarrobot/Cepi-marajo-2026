@@ -1,10 +1,10 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conselho de Classe · CEPI Marajó</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eef4f2;color:#173636;font:15px system-ui,sans-serif}header{background:#123c3d;color:white;padding:25px max(5vw,18px)}h1,h2{font-family:Georgia,serif;margin:8px 0}main{max-width:1080px;margin:auto;padding:14px}section{background:white;border:1px solid #d4e2de;border-radius:12px;padding:16px;margin-bottom:12px}.controls{display:flex;gap:12px;flex-wrap:wrap}label{display:grid;gap:4px;font-weight:600}input,select,button{max-width:100%;padding:8px;border:1px solid #9dbbb4;border-radius:6px;font:inherit;background:white;color:inherit}button{cursor:pointer}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:8px;border-bottom:1px solid #d4e2de}th{background:#eef6f3}td input{width:72px}svg{width:100%;max-height:220px}p{line-height:1.45}small{color:#45615e}
+*{box-sizing:border-box}body{margin:0;background:#eef4f2;color:#173636;font:15px system-ui,sans-serif}header{background:#123c3d;color:white;padding:25px max(5vw,18px)}h1,h2{font-family:Georgia,serif;margin:8px 0}main{max-width:1080px;margin:auto;padding:14px}section{background:white;border:1px solid #d4e2de;border-radius:12px;padding:16px;margin-bottom:12px}.controls{display:flex;gap:12px;flex-wrap:wrap}label{display:grid;gap:4px;font-weight:600}input,select,button{max-width:100%;padding:8px;border:1px solid #9dbbb4;border-radius:6px;font:inherit;background:white;color:inherit}button{cursor:pointer}[hidden]{display:none!important}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:8px;border-bottom:1px solid #d4e2de}th{background:#eef6f3}td input{width:72px}svg{width:100%;max-height:220px}p{line-height:1.45}small{color:#45615e}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
-<main><section><div class="controls">
-<label>Arquivo de notas<input id="file" type="file" accept=".json,application/json"></label><label>Turma<select id="group"></select></label>
+<main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
+<label id="importLabel" hidden>Arquivo de notas<input id="file" disabled type="file" accept=".json,application/json"></label><label>Turma<select id="group"></select></label>
 <label>Consulta<select id="mode"><option value="student">Por estudante</option><option value="subject">Por disciplina</option></select></label>
 <label>Buscar estudante<input id="query" type="search" placeholder="Nome ou matrícula"></label><label id="pickerLabel"><span id="pickerTitle">Estudante</span><select id="picker"></select></label>
 <label>Meta para simular média simples<input id="target" type="number" min="0" max="10" step=".1" placeholder="Opcional"></label>
@@ -13,7 +13,7 @@
 <section><h2 id="tableTitle">Notas</h2><div class="controls"><label>Ordenar<select id="order"><option value="name">Nome</option><option value="mean">Maior média parcial</option><option value="need">Maior nota necessária no 4º</option></select></label></div>
 <div class="scroll"><table><thead><tr><th id="first">Disciplina</th><th>1º</th><th>2º</th><th>3º</th><th>4º</th><th>Média disponível</th><th>Precisa no 4º</th><th>Situação por nota</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p><small>Zeros lançados entram na média. Campos em branco ficam pendentes. A simulação considera quatro bimestres com peso igual e nota do 4º em décimos.</small></p></section></main>
-<script>
+<script type="module">
 const $ = name => document.getElementById(name);
 const mean = a => a.length ? a.reduce((t,v)=>t+v,0)/a.length : null;
 const fmt = n => n == null ? '—' : n.toLocaleString('pt-BR',{maximumFractionDigits:2});
@@ -66,7 +66,24 @@ function render() {
     for(const v of [r[student?'subject':'name'],...r.grades.slice(0,3).map(fmt),'',fmt(m),fmt(p[0]),p[1]]) tr.insertCell().textContent=v;
     const input=document.createElement('input');
     Object.assign(input,{type:'number',min:'0',max:'10',step:'.1',value:r.grades[3]??'',placeholder:'—',ariaLabel:'4º bimestre: '+r.name+' — '+r.subject});
-    input.onchange=()=>{if(!input.validity.valid){input.reportValidity();return;}r.grades[3]=input.value===''?null:input.valueAsNumber;render();};
+    input.disabled=!editor;
+    input.onchange=async()=>{
+      if(!input.validity.valid){input.reportValidity();return;}
+      const grade=input.value===''?null:input.valueAsNumber;
+      input.disabled=true;
+      try{
+        const ref=doc(db,'conselho_2026',r.group);
+        await runTransaction(db,async tx=>{
+          const snapshot=await tx.get(ref);
+          const rows=snapshot.data().rows;
+          const record=rows.find(row=>row.id===r.id && row.subject===r.subject);
+          if(!record) throw Error('Registro não encontrado.');
+          record.grades[3]=grade;
+          tx.update(ref,{rows});
+        });
+        await refresh();
+      }catch(e){$('notice').textContent=e.message;render();}
+    };
     tr.cells[4].append(input);return tr;
   }));
 }
@@ -78,7 +95,19 @@ $('file').onchange=async()=>{
       if(!r||!['group','name','id','subject'].every(k=>typeof r[k]==='string'&&r[k].trim())||!Array.isArray(r.grades)||r.grades.length!==4||!r.grades.every(n=>n===null||Number.isFinite(n)&&n>=0&&n<=10)) return false;
       const k=JSON.stringify([r.group,r.id,r.subject]);if(seen.has(k))return false;seen.add(k);return true;
     })) throw Error('Arquivo inválido ou com registros duplicados.');
-    data=rows;$('query').value='';$('notice').textContent='Base carregada neste navegador. Baixe a base atualizada para conservar os lançamentos.';$('download').disabled=false;render();
+    if (!editor || rows.some(r=>!['9A','9B','9C'].includes(r.group))) throw Error('Importação reservada à conta administradora e às três turmas do 9º ano.');
+    await runTransaction(db, async tx => {
+      const refs = groups.map(g => doc(db,'conselho_2026',g));
+      const current = await Promise.all(refs.map(ref => tx.get(ref)));
+      if (current.some(s => s.exists())) throw Error('A base já foi importada. Use a edição do 4º bimestre na tabela.');
+      for (const [i,g] of groups.entries()) {
+        const groupRows = rows.filter(r=>r.group===g).map(r=>({...r,grades:r.grades.slice(0,3).concat(null)}));
+        if (!groupRows.length) throw Error('Inclua as três turmas no arquivo.');
+        tx.set(refs[i],{rows:groupRows});
+      }
+    });
+    await refresh();
+    return;
   }catch(e){$('notice').textContent=e.message;}
 };
 $('download').onclick=()=>{
@@ -86,7 +115,50 @@ $('download').onclick=()=>{
   const a=document.createElement('a');a.href=url;a.download='boletins-9ano-2026-atualizados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 for(const k of ['group','mode','query','picker','target','order']) $(k).addEventListener(k==='query'?'input':'change',render);
-$('notice').textContent='Carregue o arquivo dos boletins para consultar as notas dos estudantes. A base é lida neste navegador.';
+$('notice').textContent='Entre com a conta Google autorizada para consultar os boletins.';
 $('download').disabled=true;
 render();
+const groups=['9A','9B','9C'];
+let db, auth, editor=false, revision=0, doc, runTransaction, getDocFromServer;
+async function refresh() {
+  const request=++revision;
+  const snapshots=await Promise.all(groups.map(group=>getDocFromServer(doc(db,'conselho_2026',group))));
+  if(request!==revision) return;
+  data=snapshots.flatMap(snapshot=>snapshot.exists()?snapshot.data().rows:[]);
+  $('download').disabled=!editor||!data.length;
+  $('notice').textContent=data.length?'Boletins carregados do Firebase.':'A coleção do conselho está vazia. Importe a base dos boletins.';
+  render();
+}
+try {
+  const [appSDK,authSDK,storeSDK]=await Promise.all([
+    import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js'),
+    import('https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js')
+  ]);
+  const app=appSDK.initializeApp({apiKey:"AIzaSyCrQyfKXGjEtiyOwci7jhd5_e3l3fMTClE",authDomain:'cepi-marajo-2026.firebaseapp.com',projectId:'cepi-marajo-2026'});
+  ({doc,runTransaction,getDocFromServer}=storeSDK);
+  db=storeSDK.getFirestore(app);
+  auth=authSDK.getAuth(app);
+  $('login').onclick=()=>authSDK.signInWithPopup(auth,new authSDK.GoogleAuthProvider()).catch(e=>{$('notice').textContent=e.message;});
+  $('logout').onclick=()=>authSDK.signOut(auth).catch(e=>{$('notice').textContent=e.message;});
+  authSDK.onAuthStateChanged(auth,async user=>{
+    revision++;
+    editor=user?.emailVerified===true&&user.email==='malu.cesar@gmail.com';
+    data=[];
+    $('login').hidden=!!user;
+    $('logout').hidden=!user;
+    $('download').disabled=true;
+    $('file').disabled=true;
+    $('importLabel').hidden=true;
+    render();
+    $('notice').textContent=user?'Verificando acesso aos boletins…':'Entre com a conta Google autorizada para consultar os boletins.';
+    if(!user) return;
+    try{
+      await refresh();
+      if(auth.currentUser?.uid!==user.uid) return;
+      $('importLabel').hidden=!editor||!!data.length;
+      $('file').disabled=!editor||!!data.length;
+    }catch(e){if(auth.currentUser?.uid===user.uid) $('notice').textContent='Não foi possível consultar a coleção do conselho. '+e.message;}
+  });
+}catch(e){$('notice').textContent='O serviço de autenticação não carregou. '+e.message;}
 </script></html>
