@@ -5,6 +5,8 @@
 .subject-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.subject-chart{background:#f6faf8;border:1px solid #d4e2de;border-radius:10px;padding:10px 12px}.subject-chart h3{font-size:1rem;margin:0 0 4px;border-left:4px solid var(--subject-color);padding-left:8px}.subject-chart svg{display:block}
 
 .subject-areas{display:grid;gap:20px}.subject-area{min-width:0;padding-top:12px;border-top:1px solid #d4e2de}.subject-area h3{font:700 1.1rem system-ui;margin:0 0 10px}.subject-chart h4{font-size:1rem;margin:0 0 4px;border-left:4px solid var(--subject-color);padding-left:8px}.subject-chart svg{max-height:165px}.chart-scale{color:#45615e;margin:4px 0 12px}
+
+.area-picker{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.area-picker button{min-height:42px;padding:8px 12px}.area-picker button[aria-pressed="true"]{background:#123c3d;border-color:#123c3d;color:#fff}.subject-chart{background:#fff;padding:12px}.subject-chart svg{max-height:205px}.student-nav button{min-height:44px}.student-nav #position{font-variant-numeric:tabular-nums}@media(max-width:520px){.subject-grid{grid-template-columns:1fr}.area-picker{display:grid;grid-template-columns:1fr 1fr}.area-picker button{font-size:.87rem}.subject-chart svg{max-height:none}}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -59,6 +61,7 @@ function moveStudent(offset) {
 }
 $('previous').onclick = () => moveStudent(-1);
 $('next').onclick = () => moveStudent(1);
+let selectedArea = 'Linguagens';
 function draw(records, student) {
   const vals=[0,1,2,3].map(i=>records.map(r=>r.grades[i]).filter(n=>n!==null));
   const m=vals.map(mean), x=i=>58+i*105, y=n=>168-n*14;
@@ -103,13 +106,33 @@ function draw(records, student) {
       const area = areaBySubject.get(norm(row.subject.trim())) ?? 'Outros componentes';
       grids.get(area).append(card);
     }
-    for (const grid of grids.values()) {
-      if (grid.childElementCount) areas.append(grid.parentElement);
+    const available = [...grids].filter(([, grid]) => grid.childElementCount);
+    if (!available.some(([name]) => name === selectedArea)) selectedArea = available[0][0];
+    const picker = document.createElement('div');
+    picker.className = 'area-picker';
+    picker.setAttribute('role', 'group');
+    picker.setAttribute('aria-label', 'Filtrar gráficos por área');
+    for (const [name, grid] of available) {
+      const button = document.createElement('button');
+      const section = grid.parentElement;
+      button.type = 'button';
+      button.textContent = name;
+      button.setAttribute('aria-pressed', String(name === selectedArea));
+      section.hidden = name !== selectedArea;
+      button.onclick = () => {
+        selectedArea = name;
+        for (const control of picker.children) {
+          control.setAttribute('aria-pressed', String(control === button));
+        }
+        for (const area of areas.children) area.hidden = area !== section;
+      };
+      picker.append(button);
+      areas.append(section);
     }
     const scale = document.createElement('p');
     scale.className = 'chart-scale';
     scale.textContent = 'Escala de 0 a 10 em todos os gráficos. O traço indica nota pendente.';
-    chart.replaceChildren(scale, areas);
+    chart.replaceChildren(picker, scale, areas);
   } else {
     chart.innerHTML = `<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${points}</svg>`;
   }
