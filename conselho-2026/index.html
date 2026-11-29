@@ -19,13 +19,7 @@ const mean = a => a.length ? a.reduce((t,v)=>t+v,0)/a.length : null;
 const fmt = n => n == null ? '—' : n.toLocaleString('pt-BR',{maximumFractionDigits:2});
 const norm = s => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 const grades = r => r.grades.filter(n=>n!==null);
-const demo = [
-{name:'Estudante de exemplo A',id:'001',group:'9A',subject:'História',grades:[7,8,7.5,null]},
-{name:'Estudante de exemplo A',id:'001',group:'9A',subject:'Matemática',grades:[6,7,6.5,null]},
-{name:'Estudante de exemplo B',id:'002',group:'9A',subject:'História',grades:[5,6,7,null]},
-{name:'Estudante de exemplo B',id:'002',group:'9A',subject:'Matemática',grades:[8,7,8,null]}
-];
-let data = demo;
+let data = [];
 function opts(id, entries) {
   const old = $(id).value;
   $(id).replaceChildren(...entries.map(([value,label])=>new Option(label,value)));
@@ -92,7 +86,7 @@ $('download').onclick=()=>{
   const a=document.createElement('a');a.href=url;a.download='boletins-9ano-2026-atualizados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
 for(const k of ['group','mode','query','picker','target','order']) $(k).addEventListener(k==='query'?'input':'change',render);
-$('notice').textContent='Demonstração com dados fictícios. Carregue o JSON dos boletins para consultar os estudantes.';
+$('notice').textContent='Carregue o arquivo dos boletins para consultar as notas dos estudantes. A base é lida neste navegador.';
 $('download').disabled=true;
 render();
 </script></html>
