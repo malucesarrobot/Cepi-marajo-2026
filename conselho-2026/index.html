@@ -1,6 +1,7 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conselho de Classe · CEPI Marajó</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef4f2;color:#173636;font:15px system-ui,sans-serif}header{background:#123c3d;color:white;padding:25px max(5vw,18px)}h1,h2{font-family:Georgia,serif;margin:8px 0}main{max-width:1080px;margin:auto;padding:14px}section{background:white;border:1px solid #d4e2de;border-radius:12px;padding:16px;margin-bottom:12px}.controls{display:flex;gap:12px;flex-wrap:wrap}label{display:grid;gap:4px;font-weight:600}input,select,button{max-width:100%;padding:8px;border:1px solid #9dbbb4;border-radius:6px;font:inherit;background:white;color:inherit}button{cursor:pointer}[hidden]{display:none!important}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:8px;border-bottom:1px solid #d4e2de}th{background:#eef6f3}td input{width:72px}svg{width:100%;max-height:220px}p{line-height:1.45}small{color:#45615e}
+.student-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.student-nav button:disabled{opacity:.45;cursor:default}.subject-row td{background:color-mix(in srgb,var(--subject-color) 8%,white)}.subject-row td:first-child{border-left:4px solid var(--subject-color);font-weight:600}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -9,7 +10,7 @@
 <label>Buscar estudante<input id="query" type="search" placeholder="Nome ou matrícula"></label><label id="pickerLabel"><span id="pickerTitle">Estudante</span><select id="picker"></select></label>
 <label>Meta para simular média simples<input id="target" type="number" min="0" max="10" step=".1" placeholder="Opcional"></label>
 </div><p id="notice" role="status"></p><button id="download">Baixar base atualizada</button></section>
-<section><h2 id="heading">Evolução bimestral</h2><div id="chart"></div><p id="summary"></p></section>
+<section><h2 id="heading">Evolução bimestral</h2><nav id="studentNav" class="student-nav" aria-label="Navegar entre estudantes" hidden><button id="previous" type="button">← Anterior</button><span id="position" aria-live="polite"></span><button id="next" type="button">Próximo →</button></nav><div id="chart"></div><p id="summary"></p></section>
 <section><h2 id="tableTitle">Notas</h2><div class="controls"><label>Ordenar<select id="order"><option value="name">Nome</option><option value="mean">Maior média parcial</option><option value="need">Maior nota necessária no 4º</option></select></label></div>
 <div class="scroll"><table><thead><tr><th id="first">Disciplina</th><th>1º</th><th>2º</th><th>3º</th><th>4º</th><th>Média disponível</th><th>Precisa no 4º</th><th>Situação por nota</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p><small>Zeros lançados entram na média. Campos em branco ficam pendentes. A simulação considera quatro bimestres com peso igual e nota do 4º em décimos.</small></p></section></main>
@@ -32,12 +33,36 @@ function project(r, target) {
   const need=Math.max(0,Math.ceil((4*target-r.grades.slice(0,3).reduce((a,b)=>a+b,0)*1-1e-9)*10)/10);
   return [need, need>10?'Acima do máximo possível':need===0?'Meta já alcançável com zero':'Meta alcançável no 4º'];
 }
-function draw(records) {
+const subjectColors = {
+  'lingua portuguesa':'#2454a0','matematica':'#9a3a16','geografia':'#13704d',
+  'historia':'#7b4196','educacao fisica':'#9c235d','arte':'#8a6100',
+  'lingua inglesa':'#006879','ciencias da natureza':'#a3262b'
+};
+const subjectColor = subject => subjectColors[norm(subject.trim())] ?? '#405b68';
+function moveStudent(offset) {
+  const picker = $('picker');
+  const index = picker.selectedIndex + offset;
+  if(index < 0 || index >= picker.options.length) return;
+  picker.selectedIndex = index;
+  render();
+}
+$('previous').onclick = () => moveStudent(-1);
+$('next').onclick = () => moveStudent(1);
+function draw(records, student) {
   const vals=[0,1,2,3].map(i=>records.map(r=>r.grades[i]).filter(n=>n!==null));
   const m=vals.map(mean), x=i=>58+i*105, y=n=>168-n*14;
   const grid=[0,2,4,6,8,10].map(n=>`<line x1="34" y1="${y(n)}" x2="400" y2="${y(n)}" stroke="#d4e2de"/><text x="27" y="${y(n)+4}" text-anchor="end">${n}</text>`).join('');
   const points=m.map((n,i)=>`<text x="${x(i)}" y="188" text-anchor="middle">${i+1}º • ${n===null?'Pendente':fmt(n)}</text>`+(n===null?'':`<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="#006c62"/>`+(i&&m[i-1]!==null?`<line x1="${x(i-1)}" x2="${x(i)}" y1="${y(m[i-1])}" y2="${y(n)}" stroke="#006c62" stroke-width="2"/>`:''))).join('');
-  $('chart').innerHTML=`<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${points}</svg>`;
+  const series = student ? records.map(row => {
+    const color = subjectColor(row.subject);
+    return row.grades.map((grade, i) => {
+      if(grade === null) return '';
+      const previous = row.grades[i - 1];
+      const segment = i > 0 && previous !== null ? `<path d="M ${x(i-1)} ${y(previous)} L ${x(i)} ${y(grade)}" stroke="${color}" stroke-width="2" fill="none"/>` : '';
+      return segment + `<circle cx="${x(i)}" cy="${y(grade)}" r="3" fill="${color}"/>`;
+    }).join('');
+  }).join('') : '';
+  $('chart').innerHTML=`<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${series}${points}</svg>`;
   const observations=vals.flat();
   $('summary').textContent=records.length?`Média das notas disponíveis ${fmt(mean(observations))} · ${records.length*3-vals.slice(0,3).flat().length} em branco até o 3º · ${vals[3].length} de ${records.length} lançadas no 4º.`:'Nenhum registro encontrado.';
 }
@@ -56,13 +81,20 @@ function render() {
   const records=student?selectedRows:selectedRows.filter(r=>norm(r.name).includes(q)||r.id.includes(q));
   $('first').textContent=student?'Disciplina':'Estudante';
   $('heading').textContent=choices.find(([k])=>k===selected)?.[1]||'Evolução bimestral';
-  draw(selectedRows);
+  const index = $('picker').selectedIndex;
+  $('studentNav').hidden = !student || index < 0;
+  $('position').textContent = index < 0 ? '' : `${index + 1} de ${choices.length}`;
+  $('previous').disabled = index <= 0;
+  $('next').disabled = index < 0 || index >= choices.length - 1;
+  draw(selectedRows, student);
   const target=$('target').value!==''&&$('target').validity.valid?$('target').valueAsNumber:null;
   const order=$('order').value;
   const computed=records.map(r=>({r,m:mean(grades(r)),p:project(r,target)}));
   computed.sort((a,b)=>(order==='mean'?(b.m??-1)-(a.m??-1):order==='need'?(b.p[0]??-1)-(a.p[0]??-1):0)||a.r[student?'subject':'name'].localeCompare(b.r[student?'subject':'name'],'pt-BR'));
   $('rows').replaceChildren(...computed.map(({r,m,p})=>{
     const tr=document.createElement('tr');
+    tr.className='subject-row';
+    tr.style.setProperty('--subject-color',subjectColor(r.subject));
     for(const v of [r[student?'subject':'name'],...r.grades.slice(0,3).map(fmt),'',fmt(m),fmt(p[0]),p[1]]) tr.insertCell().textContent=v;
     const input=document.createElement('input');
     Object.assign(input,{type:'number',min:'0',max:'10',step:'.1',value:r.grades[3]??'',placeholder:'—',ariaLabel:'4º bimestre: '+r.name+' — '+r.subject});
