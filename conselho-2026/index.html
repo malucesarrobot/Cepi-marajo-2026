@@ -2,6 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eef4f2;color:#173636;font:15px system-ui,sans-serif}header{background:#123c3d;color:white;padding:25px max(5vw,18px)}h1,h2{font-family:Georgia,serif;margin:8px 0}main{max-width:1080px;margin:auto;padding:14px}section{background:white;border:1px solid #d4e2de;border-radius:12px;padding:16px;margin-bottom:12px}.controls{display:flex;gap:12px;flex-wrap:wrap}label{display:grid;gap:4px;font-weight:600}input,select,button{max-width:100%;padding:8px;border:1px solid #9dbbb4;border-radius:6px;font:inherit;background:white;color:inherit}button{cursor:pointer}[hidden]{display:none!important}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:8px;border-bottom:1px solid #d4e2de}th{background:#eef6f3}td input{width:72px}svg{width:100%;max-height:220px}p{line-height:1.45}small{color:#45615e}
 .student-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.student-nav button:disabled{opacity:.45;cursor:default}.subject-row td{background:color-mix(in srgb,var(--subject-color) 8%,white)}.subject-row td:first-child{border-left:4px solid var(--subject-color);font-weight:600}
+.subject-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.subject-chart{background:#f6faf8;border:1px solid #d4e2de;border-radius:10px;padding:10px 12px}.subject-chart h3{font-size:1rem;margin:0 0 4px;border-left:4px solid var(--subject-color);padding-left:8px}.subject-chart svg{display:block}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -53,16 +54,37 @@ function draw(records, student) {
   const m=vals.map(mean), x=i=>58+i*105, y=n=>168-n*14;
   const grid=[0,2,4,6,8,10].map(n=>`<line x1="34" y1="${y(n)}" x2="400" y2="${y(n)}" stroke="#d4e2de"/><text x="27" y="${y(n)+4}" text-anchor="end">${n}</text>`).join('');
   const points=m.map((n,i)=>`<text x="${x(i)}" y="188" text-anchor="middle">${i+1}º • ${n===null?'Pendente':fmt(n)}</text>`+(n===null?'':`<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="#006c62"/>`+(i&&m[i-1]!==null?`<line x1="${x(i-1)}" x2="${x(i)}" y1="${y(m[i-1])}" y2="${y(n)}" stroke="#006c62" stroke-width="2"/>`:''))).join('');
-  const series = student ? records.map(row => {
-    const color = subjectColor(row.subject);
-    return row.grades.map((grade, i) => {
-      if(grade === null) return '';
-      const previous = row.grades[i - 1];
-      const segment = i > 0 && previous !== null ? `<path d="M ${x(i-1)} ${y(previous)} L ${x(i)} ${y(grade)}" stroke="${color}" stroke-width="2" fill="none"/>` : '';
-      return segment + `<circle cx="${x(i)}" cy="${y(grade)}" r="3" fill="${color}"/>`;
-    }).join('');
-  }).join('') : '';
-  $('chart').innerHTML=`<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${series}${points}</svg>`;
+  const chart = $('chart');
+  if (student && records.length) {
+    const grid = document.createElement('div');
+    grid.className = 'subject-grid';
+    for (const row of records) {
+      const card = document.createElement('article');
+      const color = subjectColor(row.subject);
+      card.className = 'subject-chart';
+      card.style.setProperty('--subject-color', color);
+      const heading = document.createElement('h3');
+      heading.textContent = row.subject;
+      const plot = document.createElement('div');
+      const sx = i => 49 + 55 * i;
+      const sy = n => 110 - n * 8;
+      const axes = [0, 5, 10].map(n => `<line x1="28" x2="233" y1="${sy(n)}" y2="${sy(n)}" stroke="#ccdcd7"/><text x="22" y="${sy(n)+4}" text-anchor="end">${n}</text>`).join('');
+      const marks = row.grades.map((n,i) => {
+        const x = sx(i);
+        const label = `<text x="${x}" y="130" text-anchor="middle">${i+1}º bim.</text>`;
+        if (n === null) return label + `<text x="${x}" y="96" text-anchor="middle" fill="#506a68">—</text>`;
+        const y = sy(n), previous = row.grades[i-1];
+        const line = i > 0 && previous !== null ? `<line x1="${sx(i-1)}" x2="${x}" y1="${sy(previous)}" y2="${y}" stroke="${color}" stroke-width="2"/>` : '';
+        return label + line + `<circle cx="${x}" cy="${y}" r="3.5" fill="${color}"/><text x="${x}" y="${y-8}" text-anchor="middle" font-weight="700" fill="${color}">${fmt(n)}</text>`;
+      }).join('');
+      plot.innerHTML = `<svg viewBox="0 0 240 136" font-size="10" role="img" aria-label="Notas por bimestre, de zero a dez: ${row.grades.map(n=>n===null?'pendente':fmt(n)).join(', ')}">${axes}${marks}</svg>`;
+      card.append(heading, plot);
+      grid.append(card);
+    }
+    chart.replaceChildren(grid);
+  } else {
+    chart.innerHTML = `<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${points}</svg>`;
+  }
   const observations=vals.flat();
   $('summary').textContent=records.length?`Média das notas disponíveis ${fmt(mean(observations))} · ${records.length*3-vals.slice(0,3).flat().length} em branco até o 3º · ${vals[3].length} de ${records.length} lançadas no 4º.`:'Nenhum registro encontrado.';
 }
