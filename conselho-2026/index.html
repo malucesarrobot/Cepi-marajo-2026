@@ -22,6 +22,7 @@ const fmt = n => n == null ? '—' : n.toLocaleString('pt-BR',{maximumFractionDi
 const norm = s => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 const grades = r => r.grades.filter(n=>n!==null);
 let data = [];
+const studentRecord = ({name, id, group, subject, grades}) => ({name, id, group, subject, grades});
 function opts(id, entries) {
   const old = $(id).value;
   $(id).replaceChildren(...entries.map(([value,label])=>new Option(label,value)));
@@ -155,7 +156,7 @@ $('file').onchange=async()=>{
       const current = await Promise.all(refs.map(ref => tx.get(ref)));
       if (current.some(s => s.exists())) throw Error('A base já foi importada. Use a edição do 4º bimestre na tabela.');
       for (const [i,g] of groups.entries()) {
-        const groupRows = rows.filter(r=>r.group===g).map(r=>({...r,grades:r.grades.slice(0,3).concat(null)}));
+        const groupRows = rows.filter(r=>r.group===g).map(r=>studentRecord({...r,grades:r.grades.slice(0,3).concat(null)}));
         if (!groupRows.length) throw Error('Inclua as três turmas no arquivo.');
         tx.set(refs[i],{rows:groupRows});
       }
@@ -178,7 +179,7 @@ async function refresh() {
   const request=++revision;
   const snapshots=await Promise.all(groups.map(group=>getDocFromServer(doc(db,'conselho_2026',group))));
   if(request!==revision) return;
-  data=snapshots.flatMap(snapshot=>snapshot.exists()?snapshot.data().rows:[]);
+  data=snapshots.flatMap(snapshot=>snapshot.exists()?snapshot.data().rows.map(studentRecord):[]);
   $('download').disabled=!editor||!data.length;
   $('notice').textContent=data.length?'Boletins carregados do Firebase.':'A coleção do conselho está vazia. Importe a base dos boletins.';
   render();
