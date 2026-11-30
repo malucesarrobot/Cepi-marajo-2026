@@ -109,7 +109,12 @@ function draw(records, student) {
       legend.append(item);
       return {row, color, dash};
     });
-    const axes = [0, 2, 4, 6, 8, 10].map(n => `<line x1="34" x2="414" y1="${y(n)}" y2="${y(n)}" stroke="#dbe3ec"/><text x="27" y="${y(n)+4}" text-anchor="end">${n}</text>`).join('');
+    const ticks = Array.from({length: 21}, (_, index) => index / 2);
+    const axes = ticks.map(n => {
+      const major = Number.isInteger(n);
+      const height = y(n);
+      return `<line x1="34" x2="414" y1="${height}" y2="${height}" stroke="${major ? '#d3dce8' : '#eaf0f6'}"/><text x="27" y="${height+4}" text-anchor="end" font-size="${major ? 12 : 10}" fill="${major ? '#243a52' : '#53677d'}">${fmt(n)}</text>`;
+    }).join('');
     const periods = [0, 1, 2, 3];
     const captions = periods.map(i => `<text x="${x(i)}" y="411" text-anchor="middle">${i+1}º bim.</text>`).join('');
     const lines = series.map(({row, color, dash}) => row.grades.map((grade, i) => {
