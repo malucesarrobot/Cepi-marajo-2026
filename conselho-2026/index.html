@@ -38,6 +38,7 @@ th{background:#f2f5fa}td input{width:70px}
 .subject-row td:first-child{border-left:3px solid var(--subject-color);font-weight:650}
 @media(max-width:700px){.subject-areas{grid-template-columns:1fr}.controls label{flex:1 1 135px}.controls label select,.controls label input{width:100%}main{padding:12px 10px}}
 .combined-chart{background:#f8fafd;border:1px solid var(--line);border-radius:12px;padding:8px;width:100%}.combined-chart svg{max-height:880px}.area-legend{margin:12px 0;gap:8px 16px}.area-legend li{font-size:.85rem}#notas td,#notas th{padding:11px 9px}#notas td{font-variant-numeric:tabular-nums}#notas td:nth-child(n+2):nth-child(-n+6){font-weight:650}#notas td:first-child,#notas th:first-child{position:sticky;left:0;background:#f5f7fb;z-index:1}@media(max-width:700px){#notas td:first-child,#notas th:first-child{white-space:normal;min-width:110px;max-width:135px}#notas .scroll{margin-inline:-3px}.combined-chart{padding:2px}}
+.combined-chart{overflow-x:auto}.combined-chart svg{min-width:850px}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -96,7 +97,7 @@ function draw(records, student) {
     plot.className = 'combined-chart';
     const legend = document.createElement('ul');
     legend.className = 'area-legend';
-    const x = i => 46 + 112 * i;
+    const x = i => 46 + 210 * i;
     const observed = records.flatMap(row => row.grades).filter(Number.isFinite);
     const low = observed.length ? Math.min(...observed) : 0;
     const high = observed.length ? Math.max(...observed) : 10;
@@ -122,7 +123,7 @@ function draw(records, student) {
     const axes = ticks.map(n => {
       const major = Number.isInteger(n);
       const height = y(n);
-      return `<line x1="34" x2="414" y1="${height}" y2="${height}" stroke="${major ? '#d3dce8' : '#eaf0f6'}"/><text x="27" y="${height+4}" text-anchor="end" font-size="${major ? 12 : 10}" fill="${major ? '#243a52' : '#53677d'}">${fmt(n)}</text>`;
+      return `<line x1="34" x2="865" y1="${height}" y2="${height}" stroke="${major ? '#d3dce8' : '#eaf0f6'}"/><text x="27" y="${height+4}" text-anchor="end" font-size="${major ? 12 : 10}" fill="${major ? '#243a52' : '#53677d'}">${fmt(n)}</text>`;
     }).join('');
     const periods = [0, 1, 2, 3];
     const captions = periods.map(i => `<text x="${x(i)}" y="471" text-anchor="middle">${i+1}º bim.</text>`).join('');
@@ -132,21 +133,24 @@ function draw(records, student) {
       const segment = i && Number.isFinite(previous) ? `<line x1="${x(i-1)}" y1="${y(previous)}" x2="${x(i)}" y2="${y(grade)}" stroke="${color}" stroke-width="1.25" stroke-dasharray="${dash}"/>` : '';
       return segment + `<circle cx="${x(i)}" cy="${y(grade)}" r="2.9" fill="${color}" stroke="white"/>`;
     }).join('')).join('');
+    const labelTexts = [];
     const values = periods.map(i => {
       const labels = series.filter(({row}) => Number.isFinite(row.grades[i]))
-        .map(({row, color}) => ({grade: row.grades[i], color, point: y(row.grades[i])}))
+        .map(({row, color}) => ({grade: row.grades[i], subject: row.subject, color, point: y(row.grades[i])}))
         .sort((a, b) => a.point - b.point);
       const spacing = 19;
       const bottom = 445;
       let last = 18 - spacing;
-      return labels.map(({grade, color, point}, index) => {
+      return labels.map(({grade, subject, color, point}, index) => {
         const limit = bottom - (labels.length - index - 1) * spacing;
         const top = Math.max(last + spacing, Math.min(point - 5, limit));
         last = top;
-        return `<text x="${x(i)+13}" y="${top+4}" fill="${color}" font-weight="750" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${fmt(grade)}</text>`;
+        labelTexts.push(`${fmt(grade)} · ${subject}`);
+        return `<text class="grade-label" x="${x(i)+13}" y="${top+4}" fill="${color}" font-weight="750" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round"></text>`;
       }).join('');
     }).join('');
-    plot.innerHTML = `<svg viewBox="0 0 445 488" font-size="13" role="img" aria-label="Notas de todas as disciplinas por bimestre, em escala de ${fmt(lower)} a ${fmt(upper)}">${axes}${captions}${lines}${values}</svg>`;
+    plot.innerHTML = `<svg viewBox="0 0 875 488" font-size="13" role="img" aria-label="Notas de todas as disciplinas por bimestre, em escala de ${fmt(lower)} a ${fmt(upper)}">${axes}${captions}${lines}${values}</svg>`;
+    plot.querySelectorAll('.grade-label').forEach((label, index) => { label.textContent = labelTexts[index]; });
     chart.replaceChildren(legend, plot);
   } else {
     chart.innerHTML = `<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${points}</svg>`;
