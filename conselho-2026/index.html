@@ -1,14 +1,42 @@
 <!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Conselho de Classe · CEPI Marajó</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eef4f2;color:#173636;font:15px system-ui,sans-serif}header{background:#123c3d;color:white;padding:25px max(5vw,18px)}h1,h2{font-family:Georgia,serif;margin:8px 0}main{max-width:1080px;margin:auto;padding:14px}section{background:white;border:1px solid #d4e2de;border-radius:12px;padding:16px;margin-bottom:12px}.controls{display:flex;gap:12px;flex-wrap:wrap}label{display:grid;gap:4px;font-weight:600}input,select,button{max-width:100%;padding:8px;border:1px solid #9dbbb4;border-radius:6px;font:inherit;background:white;color:inherit}button{cursor:pointer}[hidden]{display:none!important}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:8px;border-bottom:1px solid #d4e2de}th{background:#eef6f3}td input{width:72px}svg{width:100%;max-height:220px}p{line-height:1.45}small{color:#45615e}
-.student-nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}.student-nav button:disabled{opacity:.45;cursor:default}.subject-row td{background:color-mix(in srgb,var(--subject-color) 8%,white)}.subject-row td:first-child{border-left:4px solid var(--subject-color);font-weight:600}
-.subject-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}.subject-chart{background:#f6faf8;border:1px solid #d4e2de;border-radius:10px;padding:10px 12px}.subject-chart h3{font-size:1rem;margin:0 0 4px;border-left:4px solid var(--subject-color);padding-left:8px}.subject-chart svg{display:block}
-
-.subject-areas{display:grid;gap:20px}.subject-area{min-width:0;padding-top:12px;border-top:1px solid #d4e2de}.subject-area h3{font:700 1.1rem system-ui;margin:0 0 10px}.subject-chart h4{font-size:1rem;margin:0 0 4px;border-left:4px solid var(--subject-color);padding-left:8px}.subject-chart svg{max-height:165px}.chart-scale{color:#45615e;margin:4px 0 12px}
-
-.subject-chart{background:#fff;padding:12px}.subject-chart svg{max-height:205px}.student-nav button{min-height:44px}.student-nav #position{font-variant-numeric:tabular-nums}@media(max-width:520px){.subject-grid{grid-template-columns:1fr}.subject-chart svg{max-height:none}}
-.area-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px}.area-summary div{background:#edf5f1;border-radius:8px;padding:9px}.area-summary dt{font-size:.82rem;font-weight:650}.area-summary dd{margin:3px 0 0}.area-summary strong{display:block;font-size:1.15rem}.area-summary small{display:block;font-size:.72rem}@media(max-width:520px){.area-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.area-chart svg{display:block;max-height:260px}.area-legend{list-style:none;padding:0;margin:8px 0 0;display:flex;gap:8px 16px;flex-wrap:wrap}.area-legend li{display:flex;align-items:center;gap:7px;font-size:.87rem}.area-legend span{width:28px;flex:none}.area-legend svg{display:block}
+:root{color-scheme:light;--ink:#182c44;--muted:#55657a;--line:#dbe3ec;--paper:#fff;--accent:#24517c;--wash:#f2f5fa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--wash);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{background:#172c46;color:#fff;padding:26px max(20px,calc((100% - 1120px)/2));font-size:.84rem;letter-spacing:.04em}
+h1{font:600 clamp(1.8rem,5vw,2.8rem)/1.1 Georgia,serif;margin:7px 0 0;letter-spacing:-.025em}
+main{max-width:1152px;margin:auto;padding:20px 16px 36px;display:grid;gap:18px}
+main>section{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:clamp(14px,3vw,26px);min-width:0}
+h2{font:600 clamp(1.3rem,4vw,1.85rem)/1.2 Georgia,serif;margin:0 0 12px}
+.controls{display:flex;flex-wrap:wrap;align-items:end;gap:12px}
+label{display:grid;gap:4px;font-size:.8rem;font-weight:650;min-width:0}
+input,select,button{min-height:42px;max-width:100%;padding:7px 10px;border:1px solid #aebed0;border-radius:8px;font:inherit;background:#fff;color:var(--ink)}
+button{cursor:pointer;font-weight:650}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #4b8ac9;outline-offset:2px}
+[hidden]{display:none!important}
+#notice,#summary,.chart-scale,small{color:var(--muted)}
+#notice,#summary,.chart-scale{font-size:.82rem;margin:12px 0}
+#login,#next{background:var(--accent);color:#fff;border-color:var(--accent)}
+.student-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#position{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.subject-areas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.subject-area{min-width:0;border:1px solid var(--line);border-radius:12px;padding:14px;background:#fff;display:flex;flex-direction:column}
+.subject-area h3{font-size:1.06rem;margin:0 0 5px}
+svg{width:100%;max-height:260px;display:block}
+.area-chart{background:#f8fafd;border-radius:8px;margin:5px 0;padding:4px}
+.area-legend{list-style:none;padding:0;margin:5px 0 12px;display:flex;gap:5px 12px;flex-wrap:wrap}
+.area-legend li{display:flex;align-items:center;gap:6px;font-size:.78rem}
+.area-legend span{width:24px;flex:none}
+.area-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:auto 0 0;padding-top:9px;border-top:1px solid var(--line)}
+.area-summary div{background:#f2f5fa;border-radius:6px;padding:6px 4px;text-align:center}
+.area-summary dt,.area-summary small{font-size:.7rem;color:var(--muted)}
+.area-summary dd{margin:0}.area-summary strong{display:block;font-size:.9rem;font-variant-numeric:tabular-nums}
+.scroll{overflow:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+th{background:#f2f5fa}td input{width:70px}
+.subject-row td:first-child{border-left:3px solid var(--subject-color);font-weight:650}
+@media(max-width:700px){.subject-areas{grid-template-columns:1fr}.controls label{flex:1 1 135px}.controls label select,.controls label input{width:100%}main{padding:12px 10px}}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -17,8 +45,8 @@
 <label>Buscar estudante<input id="query" type="search" placeholder="Nome ou matrícula"></label><label id="pickerLabel"><span id="pickerTitle">Estudante</span><select id="picker"></select></label>
 <label>Meta para simular média simples<input id="target" type="number" min="0" max="10" step=".1" placeholder="Opcional"></label>
 </div><p id="notice" role="status"></p><button id="download">Baixar base atualizada</button></section>
-<section><h2 id="heading">Evolução bimestral</h2><nav id="studentNav" class="student-nav" aria-label="Navegar entre estudantes" hidden><button id="previous" type="button">← Anterior</button><span id="position" aria-live="polite"></span><button id="next" type="button">Próximo →</button></nav><div id="chart"></div><p id="summary"></p></section>
-<section><h2 id="tableTitle">Notas</h2><div class="controls"><label>Ordenar<select id="order"><option value="name">Nome</option><option value="mean">Maior média parcial</option><option value="need">Maior nota necessária no 4º</option></select></label></div>
+<section><h2 id="heading">Evolução bimestral</h2><nav id="studentNav" class="student-nav" aria-label="Navegar entre estudantes" hidden><button id="previous" type="button">← Anterior</button><span id="position" aria-live="polite"></span><button id="next" type="button">Próximo →</button><a href="#notas" style="margin-left:auto;color:var(--accent);font-size:.85rem">Ver notas</a></nav><p id="summary"></p><div id="chart"></div></section>
+<section id="notas"><h2 id="tableTitle">Notas</h2><div class="controls"><label>Ordenar<select id="order"><option value="name">Nome</option><option value="mean">Maior média parcial</option><option value="need">Maior nota necessária no 4º</option></select></label></div>
 <div class="scroll"><table><thead><tr><th id="first">Disciplina</th><th>1º</th><th>2º</th><th>3º</th><th>4º</th><th>Média disponível</th><th>Precisa no 4º</th><th>Situação por nota</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p><small>Zeros lançados entram na média. Campos em branco ficam pendentes. A simulação considera quatro bimestres com peso igual e nota do 4º em décimos.</small></p></section></main>
 <script type="module">
@@ -125,7 +153,7 @@ function draw(records, student) {
         }).join('');
       }).join('');
       plot.innerHTML = `<svg viewBox="0 0 410 178" font-size="12" role="img" aria-label="Evolução das notas por disciplina, de zero a dez">${axes}${labels}${series}</svg>`;
-      section.append(summary, plot, legend);
+      section.append(plot, legend, summary);
       areas.append(section);
     }
     const scale = document.createElement('p');
