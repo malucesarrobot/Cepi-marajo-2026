@@ -58,7 +58,7 @@ const fmt = n => n == null ? '—' : n.toLocaleString('pt-BR',{maximumFractionDi
 const norm = s => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 const grades = r => r.grades.filter(n=>n!==null);
 let data = [];
-const studentRecord = ({name, id, group, subject, grades}) => ({name: name.replace(/\s*[|;,–—-]?\s*(?:sexo|g[êe]nero)\s*[:=\-]?\s+(?:feminino|masculino|[fm])\b.*$/iu, '').trim(), id, group, subject, grades});
+const studentRecord = ({name, id, group, subject, grades}) => ({name: name.replace(/\s*[|;,–—-]?\s*\b(?:sexo|g[êe]nero)\b(?:\s*[:=\-]\s*|\s+)(?:feminino|masculino|[fm])\b.*$/iu, '').trim(), id, group, subject, grades});
 function opts(id, entries) {
   const old = $(id).value;
   $(id).replaceChildren(...entries.map(([value,label])=>new Option(label,value)));
