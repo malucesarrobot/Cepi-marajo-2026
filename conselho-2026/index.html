@@ -7,6 +7,7 @@
 .subject-areas{display:grid;gap:20px}.subject-area{min-width:0;padding-top:12px;border-top:1px solid #d4e2de}.subject-area h3{font:700 1.1rem system-ui;margin:0 0 10px}.subject-chart h4{font-size:1rem;margin:0 0 4px;border-left:4px solid var(--subject-color);padding-left:8px}.subject-chart svg{max-height:165px}.chart-scale{color:#45615e;margin:4px 0 12px}
 
 .area-picker{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.area-picker button{min-height:42px;padding:8px 12px}.area-picker button[aria-pressed="true"]{background:#123c3d;border-color:#123c3d;color:#fff}.subject-chart{background:#fff;padding:12px}.subject-chart svg{max-height:205px}.student-nav button{min-height:44px}.student-nav #position{font-variant-numeric:tabular-nums}@media(max-width:520px){.subject-grid{grid-template-columns:1fr}.area-picker{display:grid;grid-template-columns:1fr 1fr}.area-picker button{font-size:.87rem}.subject-chart svg{max-height:none}}
+.area-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px}.area-summary div{background:#edf5f1;border-radius:8px;padding:9px}.area-summary dt{font-size:.82rem;font-weight:650}.area-summary dd{margin:3px 0 0}.area-summary strong{display:block;font-size:1.15rem}.area-summary small{display:block;font-size:.72rem}@media(max-width:520px){.area-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -72,6 +73,7 @@ function draw(records, student) {
     const areas = document.createElement('div');
     areas.className = 'subject-areas';
     const grids = new Map();
+    const recordsByArea = new Map();
     for (const [name] of [...subjectAreas, ['Outros componentes']]) {
       const section = document.createElement('div');
       section.className = 'subject-area';
@@ -81,6 +83,7 @@ function draw(records, student) {
       grid.className = 'subject-grid';
       section.append(title, grid);
       grids.set(name, grid);
+      recordsByArea.set(name, []);
     }
     for (const row of records) {
       const card = document.createElement('article');
@@ -105,6 +108,7 @@ function draw(records, student) {
       card.append(heading, plot);
       const area = areaBySubject.get(norm(row.subject.trim())) ?? 'Outros componentes';
       grids.get(area).append(card);
+      recordsByArea.get(area).push(row);
     }
     const available = [...grids].filter(([, grid]) => grid.childElementCount);
     if (!available.some(([name]) => name === selectedArea)) selectedArea = available[0][0];
@@ -115,6 +119,25 @@ function draw(records, student) {
     for (const [name, grid] of available) {
       const button = document.createElement('button');
       const section = grid.parentElement;
+      const areaRows = recordsByArea.get(name);
+      const summary = document.createElement('dl');
+      summary.className = 'area-summary';
+      summary.setAttribute('aria-label', 'Médias bimestrais de ' + name);
+      for (let i = 0; i < 4; i++) {
+        const grades = areaRows.map(row => row.grades[i]).filter(Number.isFinite);
+        const item = document.createElement('div');
+        const term = document.createElement('dt');
+        const detail = document.createElement('dd');
+        const value = document.createElement('strong');
+        const coverage = document.createElement('small');
+        term.textContent = `${i + 1}º bimestre`;
+        value.textContent = grades.length ? fmt(mean(grades)) : 'Pendente';
+        coverage.textContent = `${grades.length} de ${areaRows.length} com nota`;
+        detail.append(value, coverage);
+        item.append(term, detail);
+        summary.append(item);
+      }
+      grid.before(summary);
       button.type = 'button';
       button.textContent = name;
       button.setAttribute('aria-pressed', String(name === selectedArea));
