@@ -8,6 +8,7 @@
 
 .subject-chart{background:#fff;padding:12px}.subject-chart svg{max-height:205px}.student-nav button{min-height:44px}.student-nav #position{font-variant-numeric:tabular-nums}@media(max-width:520px){.subject-grid{grid-template-columns:1fr}.subject-chart svg{max-height:none}}
 .area-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0 0 12px}.area-summary div{background:#edf5f1;border-radius:8px;padding:9px}.area-summary dt{font-size:.82rem;font-weight:650}.area-summary dd{margin:3px 0 0}.area-summary strong{display:block;font-size:1.15rem}.area-summary small{display:block;font-size:.72rem}@media(max-width:520px){.area-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.area-chart svg{display:block;max-height:260px}.area-legend{list-style:none;padding:0;margin:8px 0 0;display:flex;gap:8px 16px;flex-wrap:wrap}.area-legend li{display:flex;align-items:center;gap:7px;font-size:.87rem}.area-legend span{width:28px;flex:none}.area-legend svg{display:block}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -71,48 +72,18 @@ function draw(records, student) {
   if (student && records.length) {
     const areas = document.createElement('div');
     areas.className = 'subject-areas';
-    const grids = new Map();
-    const recordsByArea = new Map();
-    for (const [name] of [...subjectAreas, ['Outros componentes']]) {
-      const section = document.createElement('div');
+    const recordsByArea = new Map([...subjectAreas.map(([name]) => [name, []]), ['Outros componentes', []]]);
+    for (const row of records) {
+      const area = areaBySubject.get(norm(row.subject.trim())) ?? 'Outros componentes';
+      recordsByArea.get(area).push(row);
+    }
+    for (const [name, areaRows] of recordsByArea) {
+      if (!areaRows.length) continue;
+      const section = document.createElement('section');
       section.className = 'subject-area';
       const title = document.createElement('h3');
       title.textContent = name;
-      const grid = document.createElement('div');
-      grid.className = 'subject-grid';
-      section.append(title, grid);
-      grids.set(name, grid);
-      recordsByArea.set(name, []);
-    }
-    for (const row of records) {
-      const card = document.createElement('article');
-      const color = subjectColor(row.subject);
-      card.className = 'subject-chart';
-      card.style.setProperty('--subject-color', color);
-      const heading = document.createElement('h4');
-      heading.textContent = row.subject;
-      const plot = document.createElement('div');
-      const sx = i => 49 + 55 * i;
-      const sy = n => 110 - n * 8;
-      const axes = [0, 5, 10].map(n => `<line x1="28" x2="233" y1="${sy(n)}" y2="${sy(n)}" stroke="#ccdcd7"/><text x="22" y="${sy(n)+4}" text-anchor="end">${n}</text>`).join('');
-      const marks = row.grades.map((n,i) => {
-        const x = sx(i);
-        const label = `<text x="${x}" y="130" text-anchor="middle">${i+1}º bim.</text>`;
-        if (n === null) return label + `<text x="${x}" y="96" text-anchor="middle" fill="#506a68">—</text>`;
-        const y = sy(n), previous = row.grades[i-1];
-        const line = i > 0 && previous !== null ? `<line x1="${sx(i-1)}" x2="${x}" y1="${sy(previous)}" y2="${y}" stroke="${color}" stroke-width="2"/>` : '';
-        return label + line + `<circle cx="${x}" cy="${y}" r="3.5" fill="${color}"/><text x="${x}" y="${y-8}" text-anchor="middle" font-weight="700" fill="${color}">${fmt(n)}</text>`;
-      }).join('');
-      plot.innerHTML = `<svg viewBox="0 0 240 136" font-size="10" role="img" aria-label="Notas por bimestre, de zero a dez: ${row.grades.map(n=>n===null?'pendente':fmt(n)).join(', ')}">${axes}${marks}</svg>`;
-      card.append(heading, plot);
-      const area = areaBySubject.get(norm(row.subject.trim())) ?? 'Outros componentes';
-      grids.get(area).append(card);
-      recordsByArea.get(area).push(row);
-    }
-    const available = [...grids].filter(([, grid]) => grid.childElementCount);
-    for (const [name, grid] of available) {
-      const section = grid.parentElement;
-      const areaRows = recordsByArea.get(name);
+      section.append(title);
       const summary = document.createElement('dl');
       summary.className = 'area-summary';
       summary.setAttribute('aria-label', 'Médias bimestrais de ' + name);
@@ -130,12 +101,36 @@ function draw(records, student) {
         item.append(term, detail);
         summary.append(item);
       }
-      grid.before(summary);
+      const plot = document.createElement('div');
+      plot.className = 'area-chart';
+      const sx = i => 48 + 110 * i;
+      const sy = n => 144 - n * 12;
+      const axes = [0, 2, 4, 6, 8, 10].map(n => `<line x1="32" x2="394" y1="${sy(n)}" y2="${sy(n)}" stroke="#ccdcd7"/><text x="24" y="${sy(n)+4}" text-anchor="end">${n}</text>`).join('');
+      const labels = [0, 1, 2, 3].map(i => `<text x="${sx(i)}" y="168" text-anchor="middle">${i+1}º bim.</text>`).join('');
+      const legend = document.createElement('ul');
+      legend.className = 'area-legend';
+      const series = areaRows.map((row, index) => {
+        const color = subjectColor(row.subject);
+        const dash = ['', '7 4', '2 4', '10 4 2 4'][index % 4];
+        const item = document.createElement('li');
+        const sample = document.createElement('span');
+        sample.innerHTML = `<svg viewBox="0 0 28 9" aria-hidden="true"><line x1="0" x2="28" y1="4.5" y2="4.5" stroke="${color}" stroke-width="3" stroke-dasharray="${dash}"/></svg>`;
+        item.append(sample, row.subject);
+        legend.append(item);
+        return row.grades.map((grade, i) => {
+          if (!Number.isFinite(grade)) return '';
+          const previous = row.grades[i - 1];
+          const line = i && Number.isFinite(previous) ? `<line x1="${sx(i-1)}" y1="${sy(previous)}" x2="${sx(i)}" y2="${sy(grade)}" stroke="${color}" stroke-width="2.5" stroke-dasharray="${dash}"/>` : '';
+          return line + `<circle cx="${sx(i)}" cy="${sy(grade)}" r="3.5" fill="${color}"><title>${i+1}º bimestre: ${fmt(grade)}</title></circle>`;
+        }).join('');
+      }).join('');
+      plot.innerHTML = `<svg viewBox="0 0 410 178" font-size="12" role="img" aria-label="Evolução das notas por disciplina, de zero a dez">${axes}${labels}${series}</svg>`;
+      section.append(summary, plot, legend);
       areas.append(section);
     }
     const scale = document.createElement('p');
     scale.className = 'chart-scale';
-    scale.textContent = 'Escala de 0 a 10 em todos os gráficos. O traço indica nota pendente.';
+    scale.textContent = 'Escala de 0 a 10 em todos os gráficos. Bimestres sem nota ficam sem ponto.';
     chart.replaceChildren(scale, areas);
   } else {
     chart.innerHTML = `<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${points}</svg>`;
