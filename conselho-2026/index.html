@@ -38,6 +38,7 @@ th{background:#f2f5fa}td input{width:70px}
 .subject-row td:first-child{border-left:3px solid var(--subject-color);font-weight:650}
 @media(max-width:700px){.subject-areas{grid-template-columns:1fr}.controls label{flex:1 1 135px}.controls label select,.controls label input{width:100%}main{padding:12px 10px}}
 .combined-chart{background:#f8fafd;border:1px solid var(--line);border-radius:12px;padding:8px;max-width:800px;margin-inline:auto}.combined-chart svg{max-height:530px}.area-legend{margin:12px 0;gap:8px 16px}.area-legend li{font-size:.85rem}#notas td,#notas th{padding:11px 9px}#notas td{font-variant-numeric:tabular-nums}#notas td:nth-child(n+2):nth-child(-n+6){font-weight:650}#notas td:first-child,#notas th:first-child{position:sticky;left:0;background:#f5f7fb;z-index:1}@media(max-width:700px){#notas td:first-child,#notas th:first-child{white-space:normal;min-width:110px;max-width:135px}#notas .scroll{margin-inline:-3px}.combined-chart{padding:2px}}
+.grade-matrix{table-layout:fixed;white-space:normal;font-variant-numeric:tabular-nums}.grade-matrix th:first-child{width:35%;overflow-wrap:anywhere}.grade-matrix th,.grade-matrix td{padding:10px 5px}.grade-matrix th:not(:first-child),.grade-matrix td{text-align:center}.grade-matrix th[scope=row]{background:white;font-size:.86rem}.grade-value{font-weight:700;background:linear-gradient(to right,#dceaf7 var(--grade-fill),#f7f9fc var(--grade-fill));background-clip:padding-box;border-inline:3px solid white}.grade-pending{color:var(--muted);background:#f7f9fc;border-inline:3px solid white}@media(max-width:420px){.grade-matrix th,.grade-matrix td{padding:8px 3px;font-size:.76rem}.grade-matrix th[scope=row]{font-size:.74rem}}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
@@ -57,7 +58,7 @@ const fmt = n => n == null ? '—' : n.toLocaleString('pt-BR',{maximumFractionDi
 const norm = s => s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 const grades = r => r.grades.filter(n=>n!==null);
 let data = [];
-const studentRecord = ({name, id, group, subject, grades}) => ({name, id, group, subject, grades});
+const studentRecord = ({name, id, group, subject, grades}) => ({name: name.replace(/\s*[|;,–—-]?\s*(?:sexo|g[êe]nero)\s*[:=\-]?\s+(?:feminino|masculino|[fm])\b.*$/iu, '').trim(), id, group, subject, grades});
 function opts(id, entries) {
   const old = $(id).value;
   $(id).replaceChildren(...entries.map(([value,label])=>new Option(label,value)));
@@ -92,49 +93,36 @@ function draw(records, student) {
   const points=m.map((n,i)=>`<text x="${x(i)}" y="188" text-anchor="middle">${i+1}º • ${n===null?'Pendente':fmt(n)}</text>`+(n===null?'':`<circle cx="${x(i)}" cy="${y(n)}" r="4" fill="#006c62"/>`+(i&&m[i-1]!==null?`<line x1="${x(i-1)}" x2="${x(i)}" y1="${y(m[i-1])}" y2="${y(n)}" stroke="#006c62" stroke-width="2"/>`:''))).join('');
   const chart = $('chart');
   if (student && records.length) {
-    const plot = document.createElement('div');
-    plot.className = 'combined-chart';
-    const legend = document.createElement('ul');
-    legend.className = 'area-legend';
-    const x = i => 44 + 105 * i;
-    const y = grade => 296 - 26 * grade;
-    const patterns = ['', '8 4', '2 4', '10 4 2 4'];
-    const series = records.map((row, index) => {
-      const color = subjectColor(row.subject);
-      const dash = patterns[index % patterns.length];
-      const item = document.createElement('li');
-      const swatch = document.createElement('span');
-      swatch.innerHTML = `<svg viewBox="0 0 28 9" aria-hidden="true"><line x1="0" x2="28" y1="4.5" y2="4.5" stroke="${color}" stroke-width="3" stroke-dasharray="${dash}"/></svg>`;
-      item.append(swatch, row.subject);
-      legend.append(item);
-      return {row, color, dash};
-    });
-    const axes = [0, 2, 4, 6, 8, 10].map(n => `<line x1="34" x2="389" y1="${y(n)}" y2="${y(n)}" stroke="#dbe3ec"/><text x="27" y="${y(n)+4}" text-anchor="end">${n}</text>`).join('');
-    const periods = [0, 1, 2, 3];
-    const captions = periods.map(i => `<text x="${x(i)}" y="321" text-anchor="middle">${i+1}º bim.</text>`).join('');
-    const lines = series.map(({row, color, dash}) => row.grades.map((grade, i) => {
-      if (!Number.isFinite(grade)) return '';
-      const previous = row.grades[i-1];
-      const segment = i && Number.isFinite(previous) ? `<line x1="${x(i-1)}" y1="${y(previous)}" x2="${x(i)}" y2="${y(grade)}" stroke="${color}" stroke-width="2.2" stroke-dasharray="${dash}"/>` : '';
-      return segment + `<circle cx="${x(i)}" cy="${y(grade)}" r="3.5" fill="${color}" stroke="white"/>`;
-    }).join('')).join('');
-    const values = periods.map(i => {
-      const labels = series.filter(({row}) => Number.isFinite(row.grades[i]))
-        .map(({row, color}) => ({grade: row.grades[i], color, point: y(row.grades[i])}))
-        .sort((a, b) => a.point - b.point);
-      const spacing = 16;
-      const bottom = 300;
-      let last = 18 - spacing;
-      return labels.map(({grade, color, point}, index) => {
-        const limit = bottom - (labels.length - index - 1) * spacing;
-        const top = Math.max(last + spacing, Math.min(point - 5, limit));
-        last = top;
-        const leader = Math.abs(top - point) > 7 ? `<line x1="${x(i)+4}" y1="${point}" x2="${x(i)+10}" y2="${top}" stroke="${color}" stroke-width="1"/>` : '';
-        return leader + `<text x="${x(i)+13}" y="${top+4}" fill="${color}" font-weight="750" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${fmt(grade)}</text>`;
-      }).join('');
-    }).join('');
-    plot.innerHTML = `<svg viewBox="0 0 420 333" font-size="13" role="img" aria-label="Notas de todas as disciplinas por bimestre, em escala de zero a dez">${axes}${captions}${lines}${values}</svg>`;
-    chart.replaceChildren(legend, plot);
+    const matrix = document.createElement('table');
+    matrix.className = 'grade-matrix';
+    matrix.setAttribute('aria-label', 'Notas por disciplina e bimestre');
+    const header = matrix.createTHead().insertRow();
+    for (const title of ['Disciplina', '1º bim.', '2º bim.', '3º bim.', '4º bim.']) {
+      const cell = document.createElement('th');
+      cell.scope = 'col';
+      cell.textContent = title;
+      header.append(cell);
+    }
+    const body = matrix.createTBody();
+    for (const row of records) {
+      const line = body.insertRow();
+      const subject = document.createElement('th');
+      subject.scope = 'row';
+      subject.textContent = row.subject;
+      line.append(subject);
+      for (const grade of row.grades) {
+        const cell = line.insertCell();
+        cell.textContent = fmt(grade);
+        if (Number.isFinite(grade)) {
+          cell.style.setProperty('--grade-fill', `${grade * 10}%`);
+          cell.className = 'grade-value';
+        } else {
+          cell.className = 'grade-pending';
+          cell.setAttribute('aria-label', 'Nota pendente');
+        }
+      }
+    }
+    chart.replaceChildren(matrix);
   } else {
     chart.innerHTML = `<svg viewBox="0 0 425 198" font-size="11" role="img" aria-label="Médias bimestrais: ${m.map(fmt).join(', ')}">${grid}${points}</svg>`;
   }
