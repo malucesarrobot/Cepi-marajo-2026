@@ -129,8 +129,7 @@ function draw(records, student) {
         const limit = bottom - (labels.length - index - 1) * spacing;
         const top = Math.max(last + spacing, Math.min(point - 5, limit));
         last = top;
-        const leader = Math.abs(top - point) > 7 ? `<line x1="${x(i)+4}" y1="${point}" x2="${x(i)+10}" y2="${top}" stroke="${color}" stroke-width="1"/>` : '';
-        return leader + `<text x="${x(i)+13}" y="${top+4}" fill="${color}" font-weight="750" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${fmt(grade)}</text>`;
+        return `<text x="${x(i)+13}" y="${top+4}" fill="${color}" font-weight="750" paint-order="stroke" stroke="#fff" stroke-width="3" stroke-linejoin="round">${fmt(grade)}</text>`;
       }).join('');
     }).join('');
     plot.innerHTML = `<svg viewBox="0 0 445 426" font-size="13" role="img" aria-label="Notas de todas as disciplinas por bimestre, em escala de zero a dez">${axes}${captions}${lines}${values}</svg>`;
