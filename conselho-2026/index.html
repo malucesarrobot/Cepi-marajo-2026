@@ -41,15 +41,19 @@ th{background:#f2f5fa}td input{width:70px}
 .combined-chart{overflow-x:auto}.combined-chart svg{min-width:600px}
 .extra-settings{margin-top:8px}.extra-settings summary{width:fit-content;cursor:pointer;color:var(--muted);font-size:.85rem}.extra-settings .controls{margin-top:8px}.class-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}.class-stats p{margin:0;padding:10px;border-radius:8px;background:var(--wash);font-size:.84rem}
 .attendance-table{width:100%;table-layout:fixed;white-space:normal;font-variant-numeric:tabular-nums}.attendance-table th:first-child{width:40%;overflow-wrap:anywhere}.attendance-table th,.attendance-table td{padding:8px 3px}.attendance-table th[scope=row]{background:transparent;font-size:.78rem}.attendance-table td,.attendance-table th:not(:first-child){text-align:center}.attendance-table td:last-child{font-weight:700}
+#searchDialog{padding:20px;border:1px solid var(--line);border-radius:14px;color:var(--ink);width:min(520px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:auto}#searchDialog::backdrop{background:#172c4677}#searchDialog .controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#searchDialog select,#searchDialog input{width:100%;min-width:0}#searchDialog form{margin-top:14px}#searchDialog form button,#openSearch{background:var(--accent);border-color:var(--accent);color:#fff}#subjectStats strong,#subjectStats span{display:block}#subjectStats strong{font-size:.76rem}#subjectStats p.below-average,#notas td.below-average{background:#fff0e1;color:#8a370f}#belowAverageTitle{font-size:.98rem;margin:15px 0 8px}
 </style>
 <header>CEPI Marajó · 9º ano · 2026<h1>Conselho de Classe</h1></header>
 <main><section><div class="controls"><button id="login">Entrar com Google</button><button id="logout" hidden>Sair</button>
 <label>Turma<select id="group"></select></label>
+<button id="openSearch" type="button" aria-haspopup="dialog">Buscar estudante</button>
+<dialog id="searchDialog" aria-labelledby="searchTitle"><h2 id="searchTitle">Buscar no conselho</h2><div class="controls">
 <label>Consulta<select id="mode"><option value="student">Por estudante</option><option value="subject">Por disciplina</option></select></label>
 <label>Ordenar<select id="order"><option value="name">Nome</option><option value="mean">Maior média parcial</option><option value="need">Maior nota necessária no 4º</option><option value="absences">Mais faltas</option></select></label><label>Buscar estudante<input id="query" type="search" placeholder="Nome ou matrícula"></label><label id="pickerLabel"><span id="pickerTitle">Estudante</span><select id="picker"></select></label>
+</div><form method="dialog"><button type="submit">Ver resultado</button></form></dialog>
 </div><details class="extra-settings"><summary>Opções do conselho</summary><div class="controls"><label>Meta para simular média simples<input id="target" type="number" min="0" max="10" step=".1" placeholder="Opcional"></label>
 <label id="importLabel" hidden>Importar boletins ou faltas<input id="file" disabled type="file" accept=".json,application/json"></label><button id="download" type="button">Baixar base atualizada</button></div></details><p id="notice" role="status"></p></section>
-<section id="classStats" hidden><h2 id="classStatsTitle">Estatísticas da turma</h2><div id="classStatsBody" class="class-stats"></div></section>
+<section id="classStats" hidden><h2 id="classStatsTitle">Estatísticas da turma</h2><div id="classStatsBody" class="class-stats"></div><h3 id="belowAverageTitle"></h3><div id="subjectStats" class="class-stats"></div></section>
 <section><h2 id="heading">Evolução bimestral</h2><nav id="studentNav" class="student-nav" aria-label="Navegar entre estudantes" hidden><button id="previous" type="button">← Anterior</button><span id="position" aria-live="polite"></span><button id="next" type="button">Próximo →</button><a href="#faltas" style="margin-left:auto;color:var(--accent);font-size:.85rem">Ver faltas</a><a href="#notas" style="color:var(--accent);font-size:.85rem">Ver notas</a></nav><p id="summary"></p><div id="chart"></div></section>
 <section id="faltas" hidden><h2>Faltas por disciplina</h2><table class="attendance-table"><thead><tr><th scope="col">Disciplina</th><th scope="col">1º</th><th scope="col">2º</th><th scope="col">3º</th><th scope="col">4º</th><th scope="col">Total</th></tr></thead><tbody id="attendanceRows"></tbody></table><p><small>O total soma os bimestres com registro. O traço indica dado indisponível.</small></p></section>
 <section id="notas"><h2 id="tableTitle">Notas</h2>
@@ -172,6 +176,26 @@ function render() {
   const cohort=data.filter(r=>r.group===$('group').value);
   $('classStats').hidden = !cohort.length;
   $('classStatsTitle').textContent = 'Estatísticas do ' + $('group').selectedOptions[0]?.textContent;
+  const target=$('target').value!==''&&$('target').validity.valid?$('target').valueAsNumber:null;
+  const threshold = target ?? 6;
+  $('belowAverageTitle').textContent = 'Estudantes abaixo de ' + threshold.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) + ' por disciplina';
+  const bySubject = new Map();
+  for (const row of cohort) {
+    if (!bySubject.has(row.subject)) bySubject.set(row.subject, []);
+    const average = mean(grades(row));
+    if (Number.isFinite(average)) bySubject.get(row.subject).push(average);
+  }
+  $('subjectStats').replaceChildren(...[...bySubject].sort(([a],[b])=>a.localeCompare(b,'pt-BR')).map(([subject, averages])=>{
+    const card = document.createElement('p');
+    const title = document.createElement('strong');
+    title.textContent = subject;
+    const count = averages.filter(average => average < threshold).length;
+    const detail = document.createElement('span');
+    detail.textContent = averages.length ? `${count} de ${averages.length} com média calculada` : 'Sem notas disponíveis';
+    if (count) card.classList.add('below-average');
+    card.append(title, detail);
+    return card;
+  }));
   const studentCount = new Set(cohort.map(row => row.id)).size;
   const stats = [`${studentCount} estudantes`];
   for (let index = 0; index < 4; index++) {
@@ -189,7 +213,6 @@ function render() {
   const matched=cohort.filter(r=>norm(r.name).includes(q)||r.id.includes(q));
   const items=student?matched:cohort;
   const key=student?'id':'subject', label=student?'name':'subject';
-  const target=$('target').value!==''&&$('target').validity.valid?$('target').valueAsNumber:null;
   const order=$('order').value;
   const byStudent = new Map();
   for (const row of matched) {
@@ -259,7 +282,9 @@ function render() {
         await refresh();
       }catch(e){$('notice').textContent=e.message;render();}
     };
-    tr.cells[4].append(input);return tr;
+    tr.cells[4].append(input);
+    if (Number.isFinite(m) && m < threshold) tr.cells[5].classList.add('below-average');
+    return tr;
   }));
 }
 $('file').onchange=async()=>{
@@ -320,6 +345,7 @@ $('download').onclick=()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='boletins-9ano-2026-atualizados.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+$('openSearch').onclick = () => $('searchDialog').showModal();
 for(const k of ['group','mode','query','picker','target','order']) $(k).addEventListener(k==='query'?'input':'change',()=>{if(k==='order' && $('mode').value==='student') $('picker').selectedIndex=-1; render();});
 $('notice').textContent='Entre com a conta Google autorizada para consultar os boletins.';
 $('download').disabled=true;
